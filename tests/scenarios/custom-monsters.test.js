@@ -209,6 +209,7 @@ describe('Custom Monsters', () => {
             const monsters = CustomMonsters.getCustomMonsters()
             expect(monsters.length).toBe(1)
             expect(monsters[0].name).toBe('Test Dragon')
+            expect(monsters[0].speed).toEqual({ walk: 30 })
         })
 
         it('does not autosave a monster that has no name', async () => {
@@ -416,6 +417,23 @@ describe('Custom Monsters', () => {
             const monsters = CustomMonsters.getCustomMonsters()
             expect(monsters[0].name).toBe('Updated Monster')
         })
+
+        it('loads legacy numeric speeds and supports zero and blank fields', async () => {
+            const [monster] = CustomMonsters.getCustomMonsters()
+            CustomMonsters.saveCustomMonster({ ...monster, speed: 25 })
+
+            await click('.monster-card')
+            await click('#monster-context-menu [data-action="edit"]')
+            expect(getValue('#monster-speed-walk')).toBe('25')
+
+            await clearAndType('#monster-speed-walk', '0')
+            await type('#monster-speed-burrow', '10')
+            expect(CustomMonsters.getCustomMonster(monster.id).speed).toEqual({ walk: 0, burrow: 10 })
+
+            await type('#monster-speed-burrow', '')
+            await leaveEditView()
+            expect(CustomMonsters.getCustomMonster(monster.id).speed).toEqual({ walk: 0 })
+        })
     })
 
     describe('Context Menu Actions', () => {
@@ -568,6 +586,46 @@ describe('Custom Monsters', () => {
             expect(result).not.toBeNull()
             expect(document.querySelector('#baseline-search-results .search-result-info')).not.toBeNull()
             expect(document.querySelector('#baseline-search-results .view-stats-btn')).not.toBeNull()
+        })
+
+        it('inherits all baseline speeds and saves added and edited speeds', async () => {
+            const baseline = CustomMonsters.createEmptyMonster()
+            baseline.name = 'Hovering Mount'
+            baseline.speed = {
+                fly: { number: 60, condition: '(hover)' },
+                climb: 20,
+                canHover: true,
+                alternate: { walk: [{ number: 30, condition: 'in ground form' }] }
+            }
+            CustomMonsters.saveCustomMonster(baseline)
+
+            await click('#new-custom-monster-btn')
+            await click('#choice-from-existing')
+            await type('#baseline-search-input', baseline.name)
+            await tick(400)
+            await click('#baseline-search-results .search-result-info')
+
+            expect(getValue('#monster-speed-walk')).toBe('')
+            expect(getValue('#monster-speed-fly')).toBe('60')
+            expect(getValue('#monster-speed-climb')).toBe('20')
+            await clearAndType('#monster-hp', '40')
+            const customName = `${baseline.name} (Custom)`
+            const [custom] = CustomMonsters.searchCustomMonsters(customName)
+            expect(custom.speed).toEqual(baseline.speed)
+
+            await clearAndType('#monster-speed-fly', '75')
+            await type('#monster-speed-swim', '25')
+            await click('#preview-monster-btn')
+            expect(getText('#stat-block-content')).toContain('fly 75 ft. (hover), swim 25 ft., climb 20 ft., 30 ft. in ground form')
+            await click('stat-block-modal .close-modal')
+            await leaveEditView()
+
+            expect(CustomMonsters.getCustomMonster(custom.id).speed).toEqual({
+                ...baseline.speed,
+                fly: { number: 75, condition: '(hover)' },
+                swim: 25
+            })
+            expect(CustomMonsters.getCustomMonster(baseline.id).speed).toEqual(baseline.speed)
         })
     })
 

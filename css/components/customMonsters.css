@@ -65,6 +65,22 @@
     gap: 12px;
 }
 
+.monster-speeds {
+    border: 0;
+    margin: 12px 0 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.monster-speeds legend {
+    margin-bottom: 6px;
+    padding: 0;
+}
+
+.monster-speeds input {
+    width: 100%;
+}
+
 .ability-scores-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

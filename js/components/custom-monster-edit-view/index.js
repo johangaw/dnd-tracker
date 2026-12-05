@@ -2,7 +2,7 @@
 
 import * as CustomMonsters from '../../services/customMonsters.js';
 import { getState, setView } from '../../services/state.js';
-import { escapeHtml } from '../../utils/helpers.js';
+import { capitalizeFirst, escapeHtml, MOVEMENT_TYPES } from '../../utils/helpers.js';
 import { getHP, getAC, getProficiencyBonus } from '../../services/monsterApi.js';
 import { showStatBlock } from '../modals/statBlock.js';
 import { createAutosave, bindFormAutosave } from '../../utils/autosave.js';
@@ -103,15 +103,22 @@ class CustomMonsterEditViewElement extends HTMLElement {
                             <label for="monster-hp">HP</label>
                             <input type="number" id="monster-hp" value="10" min="1">
                         </div>
-                        <div class="form-group">
-                            <label for="monster-speed">Speed</label>
-                            <input type="number" id="monster-speed" value="30" min="0" step="5">
-                        </div>
                     </div>
                     <div class="form-group">
                         <label for="monster-hp-formula">HP Formula (optional)</label>
                         <input type="text" id="monster-hp-formula" placeholder="e.g., 2d8+2">
                     </div>
+                    <fieldset class="monster-speeds">
+                        <legend>Speeds (ft.)</legend>
+                        <div class="form-row">
+                            ${MOVEMENT_TYPES.map(type => `
+                                <div class="form-group">
+                                    <label for="monster-speed-${type}">${capitalizeFirst(type)}</label>
+                                    <input type="number" id="monster-speed-${type}" min="0">
+                                </div>
+                            `).join('')}
+                        </div>
+                    </fieldset>
                 </div>
 
                 <!-- Ability Scores -->
@@ -342,8 +349,15 @@ class CustomMonsterEditViewElement extends HTMLElement {
         // Combat stats
         this.field('monster-ac').value = getAC(monster);
         this.field('monster-hp').value = getHP(monster);
-        this.field('monster-speed').value = monster.speed?.walk || 30;
         this.field('monster-hp-formula').value = monster.hp?.formula || '';
+        // Keep inherited conditions available while the distance is being edited.
+        this.originalSpeeds = typeof monster.speed === 'number'
+            ? { walk: monster.speed }
+            : monster.speed ?? { walk: 30 };
+        for (const type of MOVEMENT_TYPES) {
+            const speed = this.originalSpeeds[type];
+            this.field(`monster-speed-${type}`).value = speed?.number ?? speed ?? '';
+        }
 
         // Ability scores
         ABILITIES.forEach(ability => {
@@ -670,7 +684,21 @@ class CustomMonsterEditViewElement extends HTMLElement {
         const hpFormula = this.field('monster-hp-formula').value.trim();
         monster.hp = { average: hp, formula: hpFormula || `${Math.ceil(hp / 4.5)}d8` };
 
-        monster.speed = { walk: parseInt(this.field('monster-speed').value) || 30 };
+        const speeds = typeof monster.speed === 'number'
+            ? { walk: monster.speed }
+            : { ...monster.speed };
+        for (const type of MOVEMENT_TYPES) {
+            const input = this.field(`monster-speed-${type}`);
+            if (!input.validity.valid) continue;
+            if (input.value === '') {
+                delete speeds[type];
+            } else {
+                const number = Number(input.value);
+                const original = this.originalSpeeds[type];
+                speeds[type] = original && typeof original === 'object' ? { ...original, number } : number;
+            }
+        }
+        monster.speed = speeds;
 
         ABILITIES.forEach(ability => {
             monster[ability] = parseInt(this.field(`monster-${ability}`).value) || 10;

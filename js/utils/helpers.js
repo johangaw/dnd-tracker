@@ -41,19 +41,43 @@ export function formatAlignment(alignment) {
     return alignment;
 }
 
-// Format speed
+export const MOVEMENT_TYPES = ['walk', 'fly', 'swim', 'climb', 'burrow'];
+
+function formatMovement(type, speed) {
+    const number = speed?.number ?? speed;
+    if (typeof number !== 'number') return '';
+    const condition = typeof speed?.condition === 'string' ? ` ${speed.condition}` : '';
+    const prefix = type === 'walk' ? '' : `${type} `;
+    return `${prefix}${number} ft.${condition}`;
+}
+
 export function formatSpeed(speed) {
-    if (!speed) return '30 ft.';
+    if (speed == null) return '30 ft.';
     if (typeof speed === 'number') return `${speed} ft.`;
-    
+
     const parts = [];
-    if (speed.walk) parts.push(`${speed.walk} ft.`);
-    if (speed.fly) parts.push(`fly ${speed.fly} ft.`);
-    if (speed.swim) parts.push(`swim ${speed.swim} ft.`);
-    if (speed.climb) parts.push(`climb ${speed.climb} ft.`);
-    if (speed.burrow) parts.push(`burrow ${speed.burrow} ft.`);
-    
-    return parts.join(', ') || '30 ft.';
+    for (const type of MOVEMENT_TYPES) {
+        const movement = formatMovement(type, speed[type]);
+        if (movement) {
+            const hover = type === 'fly' && speed.canHover && !/\bhover\b/i.test(movement);
+            parts.push(hover ? `${movement} (hover)` : movement);
+        }
+    }
+
+    for (const type of MOVEMENT_TYPES) {
+        const alternatives = speed.alternate?.[type];
+        if (Array.isArray(alternatives)) {
+            parts.push(...alternatives.map(alternate => formatMovement(type, alternate)).filter(Boolean));
+        }
+    }
+
+    const choice = speed.choose;
+    if (Array.isArray(choice?.from) && choice.from.length && typeof choice.amount === 'number') {
+        const note = choice.note ? ` ${choice.note}` : '';
+        parts.push(`${choice.from.join(' or ')} ${choice.amount} ft.${note}`);
+    }
+
+    return parts.join(', ') || '0 ft.';
 }
 
 // Format a single entry of a damage/condition list. Entries are either plain

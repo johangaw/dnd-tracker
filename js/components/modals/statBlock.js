@@ -111,7 +111,7 @@ export function renderStatBlock(monster, comment = '') {
         <div class="divider"></div>
         <div class="stat-row"><span class="stat-label">Armor Class</span> ${MonsterAPI.getAC(monster)}</div>
         <div class="stat-row"><span class="stat-label">Hit Points</span> ${monster.hp?.average || 0} ${monster.hp?.formula ? `(${monster.hp.formula})` : ''}</div>
-        <div class="stat-row"><span class="stat-label">Speed</span> ${formatSpeed(monster.speed)}</div>
+        <div class="stat-row"><span class="stat-label">Speed</span> ${escapeHtml(formatSpeed(monster.speed))}</div>
         <div class="divider"></div>
         <div class="abilities">
             <div class="ability">
